@@ -1,11 +1,9 @@
 use std::collections::{BTreeMap, HashMap};
 use std::ffi::OsStr;
 use std::fs::{self, File, OpenOptions};
-use std::io::{self, BufReader, BufWriter, Read, Seek, SeekFrom, Write};
-use std::ops::Range;
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
 use serde_json::Deserializer;
 
 use crate::buffer::{BufReaderWithPos, BufWriterWithPos};
@@ -59,6 +57,8 @@ impl KvStore {
         for &gen_log_num in &generation_list {
             let log_path = log_path(&path_buf, gen_log_num);
 
+            println!("Gen log path {:?}", log_path);
+
             let mut reader = BufReaderWithPos::new(File::open(log_path)?)?;
             uncompacted += load(gen_log_num, &mut reader, &mut index)?;
 
@@ -80,8 +80,6 @@ impl KvStore {
 
     /// Sets the value of a string key. If a value exists for the key, it will be overwritten.
     pub fn set(&mut self, key: String, value: String) -> Result<()> {
-        let mut is_set = false;
-
         let cmd = Command::set(key, value);
         let pos = self.writer.position;
 
@@ -107,6 +105,7 @@ impl KvStore {
     }
 
     pub fn get(&mut self, key: String) -> Result<Option<String>> {
+        println!("{}", self.uncompacted);
         if let Some(cmd_pos) = self.index.get(&key) {
             match self.readers.get_mut(&cmd_pos.generation) {
                 Some(reader) => {
@@ -161,7 +160,10 @@ impl KvStore {
         // position in the new compacted log file
         let mut new_pos = 0;
 
-        println!("{} == {}", compaction_gen, self.writer.position,);
+        println!(
+            "compaction gen: {}\t\t  Writer position: {}",
+            compaction_gen, self.writer.position
+        );
 
         // for pos in self.index.values().map(|v| v.to_owned()) {
         //     println!(
@@ -171,14 +173,9 @@ impl KvStore {
         // }
 
         for cmd_pos in self.index.values_mut() {
-            // println!(
-            //     "gen: {}\tlen: {}\tpos: {}",
-            //     cmd_pos.generation, cmd_pos.length, cmd_pos.position
-            // );
-            println!("pos: {:?}", cmd_pos);
             let reader = self
                 .readers
-                .get_mut(&cmd_pos.position)
+                .get_mut(&cmd_pos.generation)
                 .expect("Log reader should be available");
 
             if reader.position != cmd_pos.position {

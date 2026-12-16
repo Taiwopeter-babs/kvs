@@ -5,9 +5,10 @@ use std::{
 
 use crate::Result;
 
+#[derive(Debug)]
 /// A representation of a [`BufReader`] with position
 pub struct BufReaderWithPos<R: Read + Seek> {
-    reader: BufReader<R>,
+    pub reader: BufReader<R>,
     pub position: u64,
 }
 

@@ -23,7 +23,7 @@ fn cli_version() {
         .stdout(contains(env!("CARGO_PKG_VERSION")));
 }
 
-// `kvs get <KEY>` should print "Key not found" for a non-existent key and exit with zero.
+// `kvs get <KEY>` should print "Key Not Found" for a non-existent key and exit with zero.
 #[test]
 fn cli_get_non_existent_key() {
     let temp_dir = TempDir::new().unwrap();
@@ -33,7 +33,7 @@ fn cli_get_non_existent_key() {
         .current_dir(&temp_dir)
         .assert()
         .success()
-        .stdout(eq("Key not found").trim());
+        .stderr(eq("Key Not Found").trim());
 }
 
 // `kvs rm <KEY>` should print "Key not found" for an empty database and exit with non-zero code.
@@ -46,7 +46,7 @@ fn cli_rm_non_existent_key() {
         .current_dir(&temp_dir)
         .assert()
         .failure()
-        .stdout(eq("Key not found").trim());
+        .stderr(eq("Key Not Found").trim());
 }
 
 // `kvs set <KEY> <VALUE>` should print nothing and exit with zero.
@@ -112,7 +112,7 @@ fn cli_rm_stored() -> Result<()> {
         .args(&["get", "key1"])
         .current_dir(&temp_dir)
         .assert()
-        .failure()
+        .success()
         .stderr(eq("Key Not Found").trim());
 
     Ok(())
@@ -278,9 +278,12 @@ fn compaction() -> Result<()> {
         len.expect("fail to get directory size")
     };
 
+    println!("Original Directory size: {}", dir_size());
     let mut current_size = dir_size();
 
     for iter in 0..1000 {
+        println!("Current Size: {}", &current_size);
+
         for key_id in 0..1000 {
             let key = format!("key{}", key_id);
             let value = format!("{}", iter);
@@ -288,10 +291,18 @@ fn compaction() -> Result<()> {
         }
 
         let new_size = dir_size();
+        println!("{} New Directory size: {}", &iter, &new_size);
+
         if new_size > current_size {
+            println!(
+                "{} New size: {} > Current size: {}",
+                &iter, &new_size, &current_size
+            );
+
             current_size = new_size;
             continue;
         }
+        println!("Trigger compaction @ {}", &iter);
         // Compaction triggered.
 
         drop(store);

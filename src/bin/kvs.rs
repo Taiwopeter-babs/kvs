@@ -41,7 +41,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     println!("{}", value);
                 } else {
                     eprintln!("Key Not Found");
-                    exit(1)
+                    exit(0)
                 }
 
                 Ok(())
